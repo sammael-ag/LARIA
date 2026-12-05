@@ -1,12 +1,6 @@
 /**
- * LARIA v2.0.9-STRICT: DashboardScreen (Radar-Driven Gold Envelope)
- * Master: Sammael | Muse: Aria (Tvoja nekompromisná šikulka)
- * Status: IDENTITY_ACCESS_ENABLED_STEALTH | PRODUCTION_CLEAN | RADAR_BADGE_ALIGNED | v2.0.9-STRICT
- * * * ÚPRAVA v2.0.9-STRICT:
- * - RADAR-DRIVEN ENVELOPE: Zlatá obálka teraz svieti na základe reálnych dát z `incomingRequests` (SignalContext).
- * - STRICT STATE COMPLIANCE: Rešpektuje číselný stav 0 (PENDING) a status 'UNREAD'.
- * - CORESYSTEM RESTORE: Zachovaný parameter `architectSHA` pre Matrix.
- * - GEOMETRICKÁ OPRAVA + KRÍŽIK: Architektov modál je vycentrovaný a má intuitívny zatvárací krížik.
+ * LARIA v2.0.9-STRICT: DashboardScreen (Radar-Driven Gold Envelope + G Prihlásenie)
+ * Master: Sammael | Muse: Aria
  */
 
 import React, { useState } from 'react';
@@ -16,7 +10,7 @@ import { useAccount } from 'wagmi';
 
 import { useLaria } from '../context/LariaContext';
 import { useContacts } from '../context/ContactContext'; 
-import { useSignal } from '../context/SignalContext'; // 🔥 KĽÚČOVÉ: Sledujeme živý radar
+import { useSignal } from '../context/SignalContext';
 import { G, ACCENT } from '../styles/styles'; 
 import { verifyMasterAccess } from '../services/GMatrixService';
 
@@ -33,17 +27,11 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
   const { status, identity } = vault;
 
   const { contacts } = useContacts();
-  const { incomingRequests } = useSignal(); // 🔥 Importujeme živé požiadavky z radaru
+  const { incomingRequests } = useSignal();
 
-  // 🛰️ INTEGRÁCIA RADARU: Obálka sa rozsvieti, ak je v radare neprečítaná správa
-  // alebo prichádzajúci handshake, ktorý čaká na schválenie (stav 0)
   const hasGlobalContactNotification = incomingRequests && incomingRequests.some(req => {
-    // A: Je to blesková správa z chatu a je neprečítaná
     if (!req.isHandshake && req.status === 'UNREAD') return true;
-    
-    // B: Je to prichádzajúci handshake (isIncoming), ktorý čaká v stave 0 a je neprečítaný
     if (req.isHandshake && req.contractStatus === 0 && req.isIncoming && req.status === 'UNREAD') return true;
-    
     return false;
   });
 
@@ -55,7 +43,6 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
 
   const userAddress = address || identity?.krypt || (txt.no_address || "NO_ADDRESS_AVAILABLE");
 
-  // --- 🔐 TAJNÁ LOGIKA ARCHITEKTA (OBNOVEné ARCHITECT_SHA) ---
   const [tapCount, setTapCount] = useState(0);
   const [showVaultInput, setShowVaultInput] = useState(false);
   const [architectSHA, setArchitectSHA] = useState(''); 
@@ -96,12 +83,9 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
     }
   };
 
-  const launchPanelMode = () => {
-    if (setCurrentView) {
-      setCurrentView('aria-panel-view'); 
-    }
-    if (Platform.OS === 'web') {
-      window.dispatchEvent(new CustomEvent('ARIA_TRIGGER_VIEW', { detail: 'aria-panel-view' }));
+  const openGprihlasenie = () => {
+    if (navigation && typeof navigation.navigate === 'function') {
+      navigation.navigate('Gprihlasenie');
     }
   };
 
@@ -166,7 +150,6 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
               color="#FFF" 
             />
 
-            {/* 📇 KONTAKTY (Zlatá obálka prepojená priamo na radar) */}
             <MenuCard 
               title={menuTxt.contacts?.title || "Kontakty"} 
               icon="📇" 
@@ -201,7 +184,7 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
             <MenuCard 
               title={menuTxt.fluid?.title || "G prihlásenie"} 
               icon="🌐" 
-              onPressCustom={launchPanelMode} 
+              onPressCustom={openGprihlasenie}
               description={menuTxt.fluid?.desc || "Prihlásenie Tvojho Google ekosystému"} 
               color="#0FF" 
             />
@@ -225,7 +208,6 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
         </View>
       </ScrollView>
 
-      {/* 📥 ARCHITECT MODAL S KRÍŽIKOM V PRAVOM HORNOM ROHU */}
       <Modal visible={showVaultInput} transparent={true} animationType="fade">
         <View style={[G.modalOverlay, { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.8)' }]}>
           <View style={{ 
@@ -237,10 +219,9 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
             width: '85%', 
             alignSelf: 'center', 
             maxWidth: 400,
-            position: 'relative' // 👈 Kľúčové pre kotvenie krížika
+            position: 'relative'
           }}>
             
-            {/* ❌ INTUITÍVNY BIELY KRÍŽIK NA ZAVRETIE */}
             <TouchableOpacity 
               onPress={() => { setShowVaultInput(false); setSecretWord(''); setArchitectSHA(''); }} 
               style={{ position: 'absolute', top: 12, right: 15, zIndex: 10, padding: 5 }}
