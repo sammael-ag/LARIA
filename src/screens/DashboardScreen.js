@@ -199,10 +199,10 @@ const DashboardScreen = ({ navigation, setCurrentView }) => {
             />
 
             <MenuCard 
-              title={menuTxt.fluid?.title || "Tekuté rozhranie"} 
+              title={menuTxt.fluid?.title || "G prihlásenie"} 
               icon="🌐" 
               onPressCustom={launchPanelMode} 
-              description={menuTxt.fluid?.desc || "Prehliadač majstrovských artefaktov"} 
+              description={menuTxt.fluid?.desc || "Prihlásenie Tvojho Google ekosystému"} 
               color="#0FF" 
             />
           </View>

@@ -16,7 +16,8 @@ import ContactsScreen from '../screens/ContactsScreen.js';
 import ScannerScreen from '../screens/ScannerScreen.js';
 import SignalScreen from '../screens/SignalScreen.js';
 import SettingsScreen from '../screens/SettingsScreen.js';
-import AdminScreen from '../screens/AdminScreen.js'; 
+import AdminScreen from '../screens/AdminScreen.js';
+import GprihlasenieScreen from '../screens/GprihlasenieScreen.js';
 // ... ďalšie importy ...
 
 const Stack = createNativeStackNavigator();
@@ -51,6 +52,7 @@ const AppNavigator = () => {
       <Stack.Screen name="Signal" component={SignalScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="Admin" component={AdminScreen} />
+      <Stack.Screen name="Gprihlasenie" component={GprihlasenieScreen} />
       {/* 📍 Tu sa neskôr pripoja tvoje ďalšie moduly/screeny */}
       
     </Stack.Navigator>

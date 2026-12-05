@@ -11,6 +11,7 @@
 "menu_faq": "LARIA FAQ",
 "menu_cards": "Vizitkár",
 "menu_fakturant": "Fakturant",
+"menu_planovac": "Plánovač",
 "menu_free_vs_full": "FREE vs. FULL",
 "menu_donate": "Dotovať",
 "search_placeholder": "🔍 Hľadať v systéme...",
@@ -188,11 +189,11 @@
       },
       "aria": {
         "title": "Aria asistencia",
-        "desc": "Komunikácia s tvojou sprievodkyňou"
+        "desc": "Komunikácia s Tvojou sprievodkyňou"
       },
       "fluid": {
-        "title": "Tekuté rozhranie",
-        "desc": "Prehliadač majstrovských artefaktov"
+        "title": "G prihlásenie",
+        "desc": "Prihlásenie Tvojho Google ekosystému"
       }
     },
     "modal": {

@@ -11,7 +11,8 @@ import './styles.css';
 import FreeVsFull from './src/components/FreeVsFull'; 
 import Donate from './src/components/Donate'; 
 import Aria from './src/components/Aria';  
-import Fakturant from './src/components/Fakturant'; 
+import Fakturant from './src/components/Fakturant';
+import Planovac from './src/components/Planovac'; 
 import CojeLaria from './src/components/CojeLaria'; 
 
 import { KryptoProvider } from './src/context/KryptoContext'; 
@@ -166,7 +167,7 @@ const MasterWrapper = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const hashData = parseHashLocation();
-    const webViews = ['domov', 'vizitkar', 'co-je-laria', 'cojelaria', 'fakturant', 'free-vs-full', 'donate'];
+    const webViews = ['domov', 'vizitkar', 'co-je-laria', 'cojelaria', 'fakturant', 'planovac', 'free-vs-full', 'donate'];
 
     if (webViews.includes(currentView)) {
       const currentHash = window.location.hash;
@@ -525,6 +526,10 @@ const MasterWrapper = () => {
               {txt.menu_fakturant || "Fakturant"} 
             </button> 
 
+            <button className={`btn-menu ${currentView === 'planovac' ? 'active' : ''}`} onClick={() => { window.location.hash = '/planovac'; if(isMobile) setIsLeftPanelOpen(false); }}> 
+              {txt.menu_planovac || "Plánovač"} 
+            </button>
+
             <button className={`btn-menu ${currentView === 'free-vs-full' ? 'active' : ''}`} onClick={() => { window.location.hash = '/free-vs-full'; if(isMobile) setIsLeftPanelOpen(false); }}> 
               {txt.menu_free_vs_full || "FREE vs. FULL"} 
             </button> 
@@ -658,7 +663,8 @@ const MasterWrapper = () => {
           )} 
 
           {(currentView === 'co-je-laria' || currentView === 'cojelaria') && <CojeLaria />} 
-          {currentView === 'fakturant' && <Fakturant />} 
+          {currentView === 'fakturant' && <Fakturant />}
+          {currentView === 'planovac' && <Planovac />} 
           {currentView === 'free-vs-full' && <div style={{ padding: '0 15px' }}><FreeVsFull /></div>} 
           {currentView === 'donate' && <div style={{ padding: '0 15px' }}><Donate /></div>} 
 
