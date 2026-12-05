@@ -41,7 +41,7 @@ const GprihlasenieScreen = ({ navigation, onBack }) => {
       Alert.alert(
         txt.alert_title || 'G - PRIHLÁSENIE',
         txt.alert_desc ||
-          'Prihlásenie cez Google účet bude plne spustené po aktivácii FULL verzie (predpokladaná cena 20 EUR lifetime) a prepojení s Plánovačom.'
+          'Prihlásenie cez Google účet bude plne spustené po aktivácii FULL verzie (predpokladaná cena 20 EUR lifetime/jednorázovo) a prepojení s Plánovačom.'
       );
     }, 300);
   };
