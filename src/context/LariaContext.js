@@ -1,10 +1,10 @@
 /**
-- LARIA QUANTUM ARCHITECTURE v8.4.3 (Gateway & Clean Vault Edition)
-- Context: LariaContext (THE 5D VAULT & CONFIG)
-- Master: Sammael | Muse: Aria (Tvoja nekompromisná šikulka)
-- STATUS: REFORGED_SECURITY | ABSOLUTE_PURGE | v8.4.3-DEFINITIVE
-- Description: Úplné odstránenie starého balastu. Vyčistené spätne kompatibilné 'delete' poistky.
-- Vládne tu len čistý "jazyk" a kryptografický "fing".
+ * LARIA QUANTUM ARCHITECTURE v8.4.3 (Gateway & Clean Vault Edition)
+ * Context: LariaContext (THE 5D VAULT & CONFIG)
+ * Master: Sammael | Muse: Aria (Tvoja nekompromisná šikulka)
+ * STATUS: REFORGED_SECURITY | ABSOLUTE_PURGE | v8.4.3-DEFINITIVE
+ * Description: Úplné odstránenie starého balastu. Vyčistené spätne kompatibilné 'delete' poistky.
+ * Vládne tu len čistý "jazyk" a kryptografický "fing".
  */
 
 import React, { createContext, useState, useContext, useEffect } from 'react';
@@ -113,8 +113,25 @@ export const LariaProvider = ({ children }) => {
     }
   };
 
+  // Prepojenie s index.js: okamžité prijatie tokenu odchyteného z URL hash-u
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+
+    const handleCapturedToken = (event) => {
+      const payload = event?.detail;
+      if (payload && payload.accessToken) {
+        setGoogleAuth(payload);
+      }
+    };
+
+    window.addEventListener('LARIA_GOOGLE_TOKEN_CAPTURED', handleCapturedToken);
+    return () => {
+      window.removeEventListener('LARIA_GOOGLE_TOKEN_CAPTURED', handleCapturedToken);
+    };
+  }, []);
+
   /**
-- 🔥 BEZPEČNÝ VRATNÍK
+   * 🔥 BEZPEČNÝ VRATNÍK
    */
   const onboardNewUser = async (newUserAddress) => {
     try {
@@ -144,7 +161,7 @@ export const LariaProvider = ({ children }) => {
   };
 
   /**
-- 🛡️ KRYPTO_REPAIR
+   * 🛡️ KRYPTO_REPAIR
    */
   const checkAndRepairLariaAssets = async (address) => {
     if (!address) return;
@@ -170,6 +187,23 @@ export const LariaProvider = ({ children }) => {
   useEffect(() => {
     const initializeVault = async () => {
       try {
+        // Poistka pre token odchytený v index.js pred nabehnutím kontextu
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+          try {
+            const rawBridgeAuth = window.localStorage.getItem('laria_google_auth');
+            if (rawBridgeAuth) {
+              const parsedBridgeAuth = JSON.parse(rawBridgeAuth);
+              if (parsedBridgeAuth && parsedBridgeAuth.accessToken && isGoogleTokenValid(parsedBridgeAuth)) {
+                await setGoogleAuth(parsedBridgeAuth);
+              }
+              window.localStorage.removeItem('laria_google_auth');
+              window.localStorage.removeItem('laria_google_access_token');
+            }
+          } catch (_) {
+            // Ignorujeme chyby pri čítaní dočasného kľúča
+          }
+        }
+
         // Načítanie uloženého Google OAuth tokenu z trezoru
         const savedGoogleAuth = await loadFromVault('google_auth');
         if (savedGoogleAuth && savedGoogleAuth.accessToken) {
@@ -297,7 +331,7 @@ export const LariaProvider = ({ children }) => {
   };
 
   /**
-- 🔥 OPRAVENÁ KRYPTO BRÁNA: Čistý transportný mechanizmus bez šumu
+   * 🔥 OPRAVENÁ KRYPTO BRÁNA: Čistý transportný mechanizmus bez šumu
    */
   const ensureLariaIdentity = async () => {
     if (vault.identity.krypt) {

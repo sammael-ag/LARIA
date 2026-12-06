@@ -26,8 +26,75 @@ const ziskajBranaUrl = () => {
   return `${brana_p1}${brana_p2}${brana_p3}`; 
 }; 
 
+// Odchytenie Google OAuth tokenu z URL hash-u hneď na úrovni index.js
+const captureGoogleOAuthFromHash = () => {
+  if (typeof window === 'undefined') return null;
+
+  const rawHash = window.location.hash || '';
+  if (!rawHash.includes('access_token=') && !rawHash.includes('error=')) {
+    return null;
+  }
+
+  // Očistíme úvodné # alebo #/ a rozparsujeme parametre (funguje aj pri #iss=...&access_token=...)
+  const cleanedFragment = rawHash.replace(/^#\/?/, '').replace(/^\?/, '');
+  const params = new URLSearchParams(cleanedFragment);
+
+  const errorParam = params.get('error');
+  const accessToken = params.get('access_token');
+  const expiresIn = Number(params.get('expires_in') || 3600);
+
+  // Okamžite vyčistíme citlivý token z adresného riadku a nastavíme cieľový hash #/planovac
+  try {
+    const cleanTargetUrl = `${window.location.origin}${window.location.pathname}#/planovac`;
+    window.history.replaceState(null, '', cleanTargetUrl);
+  } catch (_) {
+    window.location.hash = '/planovac';
+  }
+
+  if (errorParam) {
+    return { error: errorParam };
+  }
+
+  if (!accessToken) {
+    return null;
+  }
+
+  const authPayload = {
+    accessToken,
+    tokenType: params.get('token_type') || 'Bearer',
+    expiresAt: Date.now() + expiresIn * 1000,
+    scope: params.get('scope') || '',
+    provider: 'google',
+    capturedAt: Date.now(),
+  };
+
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem('laria_google_auth', JSON.stringify(authPayload));
+      window.localStorage.setItem('laria_google_access_token', accessToken);
+    }
+  } catch (_) {
+    // Ignorujeme obmedzenia úložiska v prehliadači
+  }
+
+  try {
+    window.dispatchEvent(
+      new CustomEvent('LARIA_GOOGLE_TOKEN_CAPTURED', { detail: authPayload })
+    );
+  } catch (_) {
+    // Ignorujeme ak CustomEvent zlyhá
+  }
+
+  return authPayload;
+};
+
 const parseHashLocation = () => { 
   if (typeof window === 'undefined') return { view: 'vizitkar', id: null, art: null }; 
+
+  const capturedAuth = captureGoogleOAuthFromHash();
+  if (capturedAuth && capturedAuth.accessToken) {
+    return { view: 'planovac', id: null, art: null, oauthCaptured: true };
+  }
    
   let id = null; 
   let art = null; 
@@ -143,6 +210,13 @@ const MasterWrapper = () => {
 
   const initialHash = parseHashLocation(); 
   const [currentView, setCurrentView] = useState(initialHash.view); 
+
+  useEffect(() => {
+    if (initialHash && initialHash.oauthCaptured) {
+      setCurrentView('planovac');
+      showToast(txt.google_login_success || "Google prihlásenie úspešné – otváram Plánovač.");
+    }
+  }, []);
 
   useEffect(() => { 
     const handleResize = () => {
