@@ -3,7 +3,7 @@
  * Master: Sammael | Muse: Aria
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -32,9 +32,10 @@ const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
 ].join(' ');
 
-const GprihlasenieScreen = ({ navigation, onBack }) => {
+const GprihlasenieScreen = ({ navigation, onBack, setCurrentView }) => {
   const lariaCtx = useLaria() || {};
   const { t, setGoogleAuth, setGoogleToken } = lariaCtx;
+  const ctxSetCurrentView = lariaCtx.setCurrentView;
   const txt = typeof t === 'function' ? t('g_login') || {} : {};
 
   const [loading, setLoading] = useState(false);
@@ -49,13 +50,44 @@ const GprihlasenieScreen = ({ navigation, onBack }) => {
     }
   };
 
+  // Prepnutie stredného panela, ľavého menu a URL cez mechanizmus Tekutého rozhrania
+  const triggerPlannerView = useCallback(() => {
+    const viewSetter =
+      typeof setCurrentView === 'function'
+        ? setCurrentView
+        : typeof ctxSetCurrentView === 'function'
+          ? ctxSetCurrentView
+          : null;
+
+    if (viewSetter) {
+      viewSetter('planovac');
+    }
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search + '#/planovac'
+        );
+      } catch (_) {
+        window.location.hash = '#/planovac';
+      }
+
+      window.dispatchEvent(
+        new CustomEvent('ARIA_TRIGGER_VIEW', { detail: 'planovac' })
+      );
+    }
+  }, [setCurrentView, ctxSetCurrentView]);
+
   // Spracovanie návratu z Google OAuth (#access_token=... v URL na webe)
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
 
     const hash = window.location.hash || '';
     const queryIndex = hash.indexOf('?');
-    const fragmentPart = queryIndex >= 0 ? hash.slice(queryIndex + 1) : hash.replace(/^#\/?/, '');
+    const fragmentPart =
+      queryIndex >= 0 ? hash.slice(queryIndex + 1) : hash.replace(/^#\/?/, '');
 
     if (!fragmentPart.includes('access_token=')) return;
 
@@ -85,14 +117,15 @@ const GprihlasenieScreen = ({ navigation, onBack }) => {
         setGoogleToken(accessToken, authPayload);
       }
 
-      // Vyčistíme token z URL hash-u, aby nezostal visieť v paneli s adresou
-      try {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/planovac');
-      } catch (_) {
-        window.location.hash = '#/planovac';
-      }
+      triggerPlannerView();
     }
-  }, [setGoogleAuth, setGoogleToken, txt.alert_title, txt.auth_error]);
+  }, [
+    setGoogleAuth,
+    setGoogleToken,
+    triggerPlannerView,
+    txt.alert_title,
+    txt.auth_error,
+  ]);
 
   const handleGoogleLogin = () => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') {
