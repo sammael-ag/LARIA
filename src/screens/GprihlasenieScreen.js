@@ -32,6 +32,59 @@ const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
 ].join(' ');
 
+/**
+ * Extrahovaný mechanizmus odchytávania Google OAuth tokenu z URL hash-u
+ * a jeho uloženia do LariaContext.
+ */
+const parseAndStoreGoogleToken = ({
+  setGoogleAuth,
+  setGoogleToken,
+  txt = {},
+  onTokenCaptured,
+}) => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+
+  const hash = window.location.hash || '';
+  const queryIndex = hash.indexOf('?');
+  const fragmentPart =
+    queryIndex >= 0 ? hash.slice(queryIndex + 1) : hash.replace(/^#\/?/, '');
+
+  if (!fragmentPart.includes('access_token=')) return false;
+
+  const params = new URLSearchParams(fragmentPart);
+  const accessToken = params.get('access_token');
+  const expiresIn = Number(params.get('expires_in') || 3600);
+  const errorParam = params.get('error');
+
+  if (errorParam) {
+    Alert.alert(
+      txt.alert_title || 'G - PRIHLÁSENIE',
+      `${txt.auth_error || 'Prihlásenie cez Google bolo zrušené alebo zlyhalo'}: ${errorParam}`
+    );
+    return false;
+  }
+
+  if (!accessToken) return false;
+
+  const authPayload = {
+    accessToken,
+    expiresAt: Date.now() + expiresIn * 1000,
+    provider: 'google',
+  };
+
+  if (typeof setGoogleAuth === 'function') {
+    setGoogleAuth(authPayload);
+  } else if (typeof setGoogleToken === 'function') {
+    setGoogleToken(accessToken, authPayload);
+  }
+
+  if (typeof onTokenCaptured === 'function') {
+    onTokenCaptured(authPayload);
+  }
+
+  return true;
+};
+
 const GprihlasenieScreen = ({ navigation, onBack, setCurrentView }) => {
   const lariaCtx = useLaria() || {};
   const { t, setGoogleAuth, setGoogleToken } = lariaCtx;
@@ -50,7 +103,7 @@ const GprihlasenieScreen = ({ navigation, onBack, setCurrentView }) => {
     }
   };
 
-  // Prepnutie stredného panela, ľavého menu a URL cez mechanizmus Tekutého rozhrania
+  // Prepnutie na Plánovač cez mechanizmus Tekutého rozhrania
   const triggerPlannerView = useCallback(() => {
     const viewSetter =
       typeof setCurrentView === 'function'
@@ -82,50 +135,15 @@ const GprihlasenieScreen = ({ navigation, onBack, setCurrentView }) => {
 
   // Spracovanie návratu z Google OAuth (#access_token=... v URL na webe)
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-
-    const hash = window.location.hash || '';
-    const queryIndex = hash.indexOf('?');
-    const fragmentPart =
-      queryIndex >= 0 ? hash.slice(queryIndex + 1) : hash.replace(/^#\/?/, '');
-
-    if (!fragmentPart.includes('access_token=')) return;
-
-    const params = new URLSearchParams(fragmentPart);
-    const accessToken = params.get('access_token');
-    const expiresIn = Number(params.get('expires_in') || 3600);
-    const errorParam = params.get('error');
-
-    if (errorParam) {
-      Alert.alert(
-        txt.alert_title || 'G - PRIHLÁSENIE',
-        `${txt.auth_error || 'Prihlásenie cez Google bolo zrušené alebo zlyhalo'}: ${errorParam}`
-      );
-      return;
-    }
-
-    if (accessToken) {
-      const authPayload = {
-        accessToken,
-        expiresAt: Date.now() + expiresIn * 1000,
-        provider: 'google',
-      };
-
-      if (typeof setGoogleAuth === 'function') {
-        setGoogleAuth(authPayload);
-      } else if (typeof setGoogleToken === 'function') {
-        setGoogleToken(accessToken, authPayload);
-      }
-
-      triggerPlannerView();
-    }
-  }, [
-    setGoogleAuth,
-    setGoogleToken,
-    triggerPlannerView,
-    txt.alert_title,
-    txt.auth_error,
-  ]);
+    parseAndStoreGoogleToken({
+      setGoogleAuth,
+      setGoogleToken,
+      txt,
+      onTokenCaptured: () => {
+        triggerPlannerView();
+      },
+    });
+  }, [setGoogleAuth, setGoogleToken, txt, triggerPlannerView]);
 
   const handleGoogleLogin = () => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') {
