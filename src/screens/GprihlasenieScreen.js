@@ -1,9 +1,9 @@
 /**
- * LARIA v3.1.3: GprihlasenieScreen (Základný screen pre Google prihlásenie)
+ * LARIA v3.1.3: GprihlasenieScreen (Google OAuth prihlásenie pre web / laria.space)
  * Master: Sammael | Muse: Aria
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,15 +12,30 @@ import {
   StatusBar,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { G, ACCENT } from '../styles/styles';
 import { useLaria } from '../context/LariaContext';
 
+const GOOGLE_WEB_CLIENT_ID =
+  '827497654212-c75sg78tdbdp82ofc507bq6p760hbs9m.apps.googleusercontent.com';
+
+const GOOGLE_REDIRECT_URI = 'https://laria.space/';
+
+const GOOGLE_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/drive.file',
+].join(' ');
+
 const GprihlasenieScreen = ({ navigation, onBack }) => {
-  const { t } = useLaria();
-  const txt = t('g_login') || {};
+  const lariaCtx = useLaria() || {};
+  const { t, setGoogleAuth, setGoogleToken } = lariaCtx;
+  const txt = typeof t === 'function' ? t('g_login') || {} : {};
 
   const [loading, setLoading] = useState(false);
 
@@ -34,16 +49,79 @@ const GprihlasenieScreen = ({ navigation, onBack }) => {
     }
   };
 
+  // Spracovanie návratu z Google OAuth (#access_token=... v URL na webe)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+
+    const hash = window.location.hash || '';
+    const queryIndex = hash.indexOf('?');
+    const fragmentPart = queryIndex >= 0 ? hash.slice(queryIndex + 1) : hash.replace(/^#\/?/, '');
+
+    if (!fragmentPart.includes('access_token=')) return;
+
+    const params = new URLSearchParams(fragmentPart);
+    const accessToken = params.get('access_token');
+    const expiresIn = Number(params.get('expires_in') || 3600);
+    const errorParam = params.get('error');
+
+    if (errorParam) {
+      Alert.alert(
+        txt.alert_title || 'G - PRIHLÁSENIE',
+        `${txt.auth_error || 'Prihlásenie cez Google bolo zrušené alebo zlyhalo'}: ${errorParam}`
+      );
+      return;
+    }
+
+    if (accessToken) {
+      const authPayload = {
+        accessToken,
+        expiresAt: Date.now() + expiresIn * 1000,
+        provider: 'google',
+      };
+
+      if (typeof setGoogleAuth === 'function') {
+        setGoogleAuth(authPayload);
+      } else if (typeof setGoogleToken === 'function') {
+        setGoogleToken(accessToken, authPayload);
+      }
+
+      // Vyčistíme token z URL hash-u, aby nezostal visieť v paneli s adresou
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/planovac');
+      } catch (_) {
+        window.location.hash = '#/planovac';
+      }
+    }
+  }, [setGoogleAuth, setGoogleToken, txt.alert_title, txt.auth_error]);
+
   const handleGoogleLogin = () => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      Alert.alert(
+        txt.alert_title || 'G - PRIHLÁSENIE',
+        txt.web_only_info || 'Tento webový OAuth tok je pripravený pre laria.space.'
+      );
+      return;
+    }
+
     setLoading(true);
-    setTimeout(() => {
+
+    try {
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      authUrl.searchParams.set('client_id', GOOGLE_WEB_CLIENT_ID);
+      authUrl.searchParams.set('redirect_uri', GOOGLE_REDIRECT_URI);
+      authUrl.searchParams.set('response_type', 'token');
+      authUrl.searchParams.set('scope', GOOGLE_SCOPES);
+      authUrl.searchParams.set('include_granted_scopes', 'true');
+      authUrl.searchParams.set('prompt', 'select_account');
+
+      window.location.assign(authUrl.toString());
+    } catch (err) {
       setLoading(false);
       Alert.alert(
         txt.alert_title || 'G - PRIHLÁSENIE',
-        txt.alert_desc ||
-          'Prihlásenie cez Google účet bude plne spustené po aktivácii FULL verzie (predpokladaná cena 20 EUR lifetime/jednorázovo) a prepojení s Plánovačom.'
+        txt.start_error || 'Nepodarilo sa spustiť Google prihlásenie.'
       );
-    }, 300);
+    }
   };
 
   return (
@@ -95,7 +173,7 @@ const GprihlasenieScreen = ({ navigation, onBack }) => {
             </Text>
             <Text style={[G.statusTextSmall, { lineHeight: 20 }]}>
               {txt.info_text ||
-                'Prihlásenie cez Google účet bude potrebné na plne funkčný Plánovač a jeho prepojenie s tvojím pracovným prostredím. Samotné prihlásenie bude možné po zakúpení FULL verzie služby s predpokladanou cenou 20 EUR lifetime.'}
+                'Prihlásenie cez Google účet slúži na prepojenie s tvojím pracovným prostredím a Plánovačom (Kalendár a Disk).'}
             </Text>
           </View>
 

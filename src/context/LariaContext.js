@@ -1,10 +1,10 @@
 /**
- * LARIA QUANTUM ARCHITECTURE v8.4.3 (Gateway & Clean Vault Edition)
- * Context: LariaContext (THE 5D VAULT & CONFIG)
- * Master: Sammael | Muse: Aria (Tvoja nekompromisná šikulka)
- * STATUS: REFORGED_SECURITY | ABSOLUTE_PURGE | v8.4.3-DEFINITIVE
- * Description: Úplné odstránenie starého balastu. Vyčistené spätne kompatibilné 'delete' poistky.
- * Vládne tu len čistý "jazyk" a kryptografický "fing".
+- LARIA QUANTUM ARCHITECTURE v8.4.3 (Gateway & Clean Vault Edition)
+- Context: LariaContext (THE 5D VAULT & CONFIG)
+- Master: Sammael | Muse: Aria (Tvoja nekompromisná šikulka)
+- STATUS: REFORGED_SECURITY | ABSOLUTE_PURGE | v8.4.3-DEFINITIVE
+- Description: Úplné odstránenie starého balastu. Vyčistené spätne kompatibilné 'delete' poistky.
+- Vládne tu len čistý "jazyk" a kryptografický "fing".
  */
 
 import React, { createContext, useState, useContext, useEffect } from 'react';
@@ -24,6 +24,13 @@ const brana_p3 = "/exec";
 
 const ziskajBranaUrl = () => `${brana_p1}${brana_p2}${brana_p3}`;
 
+const EMPTY_GOOGLE_AUTH = {
+  accessToken: null,
+  expiresAt: null,
+  provider: 'google',
+  email: null,
+};
+
 export const LariaProvider = ({ children }) => {
   const { 
     generateAutoWallet, 
@@ -41,6 +48,9 @@ export const LariaProvider = ({ children }) => {
   const [jazyk, setJazyk] = useState('sk'); 
   const [dictionary, setDictionary] = useState({ 'sk': vzorSk, 'en': {} });
 
+  // 🔑 GOOGLE OAUTH TOKEN KUFOR
+  const [googleAuth, setGoogleAuthState] = useState(EMPTY_GOOGLE_AUTH);
+
   // Prekladová funkcia sa odteraz striktne odvoláva na stav "jazyk"
   const t = (key) => dictionary[jazyk]?.[key] || dictionary['sk']?.[key] || key;
 
@@ -56,8 +66,55 @@ export const LariaProvider = ({ children }) => {
     }
   });
 
+  const isGoogleTokenValid = (authObj = googleAuth) => {
+    if (!authObj || !authObj.accessToken) return false;
+    if (!authObj.expiresAt) return true;
+    // 30-sekundová rezerva pred exspiráciou
+    return Date.now() < authObj.expiresAt - 30000;
+  };
+
+  const setGoogleAuth = async (authData) => {
+    try {
+      if (!authData || !authData.accessToken) {
+        setGoogleAuthState(EMPTY_GOOGLE_AUTH);
+        await saveToVault('google_auth', EMPTY_GOOGLE_AUTH);
+        return;
+      }
+
+      const normalized = {
+        accessToken: authData.accessToken,
+        expiresAt: authData.expiresAt || Date.now() + 3600 * 1000,
+        provider: authData.provider || 'google',
+        email: authData.email || null,
+      };
+
+      setGoogleAuthState(normalized);
+      await saveToVault('google_auth', normalized);
+      console.log("🔑 [LariaContext] Google token uložený do kufra.");
+    } catch (error) {
+      console.error("❌ [LariaContext] Chyba pri ukladaní Google tokenu:", error.message);
+    }
+  };
+
+  const setGoogleToken = async (token, extra = {}) => {
+    await setGoogleAuth({
+      ...extra,
+      accessToken: token,
+    });
+  };
+
+  const clearGoogleAuth = async () => {
+    setGoogleAuthState(EMPTY_GOOGLE_AUTH);
+    try {
+      await saveToVault('google_auth', EMPTY_GOOGLE_AUTH);
+      console.log("🧹 [LariaContext] Google token vyčistený.");
+    } catch (error) {
+      console.error("❌ [LariaContext] Chyba pri čistení Google tokenu:", error.message);
+    }
+  };
+
   /**
-   * 🔥 BEZPEČNÝ VRATNÍK
+- 🔥 BEZPEČNÝ VRATNÍK
    */
   const onboardNewUser = async (newUserAddress) => {
     try {
@@ -87,7 +144,7 @@ export const LariaProvider = ({ children }) => {
   };
 
   /**
-   * 🛡️ KRYPTO_REPAIR
+- 🛡️ KRYPTO_REPAIR
    */
   const checkAndRepairLariaAssets = async (address) => {
     if (!address) return;
@@ -113,6 +170,19 @@ export const LariaProvider = ({ children }) => {
   useEffect(() => {
     const initializeVault = async () => {
       try {
+        // Načítanie uloženého Google OAuth tokenu z trezoru
+        const savedGoogleAuth = await loadFromVault('google_auth');
+        if (savedGoogleAuth && savedGoogleAuth.accessToken) {
+          if (isGoogleTokenValid(savedGoogleAuth)) {
+            setGoogleAuthState(savedGoogleAuth);
+            console.log("🔑 [LariaContext] Obnovený platný Google token z trezoru.");
+          } else {
+            setGoogleAuthState(EMPTY_GOOGLE_AUTH);
+            await saveToVault('google_auth', EMPTY_GOOGLE_AUTH);
+            console.log("⌛ [LariaContext] Uložený Google token exspiroval – vyčistené.");
+          }
+        }
+
         let savedIdentity = await loadFromVault('identity');
         let aktivnyJazyk = 'sk'; 
         
@@ -227,7 +297,7 @@ export const LariaProvider = ({ children }) => {
   };
 
   /**
-   * 🔥 OPRAVENÁ KRYPTO BRÁNA: Čistý transportný mechanizmus bez šumu
+- 🔥 OPRAVENÁ KRYPTO BRÁNA: Čistý transportný mechanizmus bez šumu
    */
   const ensureLariaIdentity = async () => {
     if (vault.identity.krypt) {
@@ -301,6 +371,8 @@ export const LariaProvider = ({ children }) => {
     setVault(prev => ({ ...prev, status: runLariaProtocol(prev.identity, false) }));
   };
 
+  const googleAccessToken = isGoogleTokenValid(googleAuth) ? googleAuth.accessToken : null;
+
   return (
     <LariaContext.Provider value={{ 
       vault, 
@@ -313,7 +385,13 @@ export const LariaProvider = ({ children }) => {
       jazyk, 
       t, 
       zmenJazykZaPochodu, 
-      setDictionary
+      setDictionary,
+      googleAuth,
+      googleAccessToken,
+      isGoogleAuthenticated: Boolean(googleAccessToken),
+      setGoogleAuth,
+      setGoogleToken,
+      clearGoogleAuth
     }}>
       {children}
     </LariaContext.Provider>
